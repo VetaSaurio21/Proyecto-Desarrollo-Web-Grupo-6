@@ -1,4 +1,5 @@
 import Producto from '../models/producto.js';
+import Categoria from '../models/categoria.js';
 
 // Controlador para obtener todos los productos.
 export const obtenerProductos = async (req, res) => {
@@ -72,8 +73,8 @@ export const obtenerProductoPorId = async (req, res) => {
     // Obtenemos el identificador enviado en la URL.
     const { id } = req.params;
 
-    // Validamos que sea un número entero positivo.
-    if (!/^[1-9]\d*$/.test(id)) {
+    // Validamos que el ID sea un entero positivo y seguro.
+    if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) {
       return res.status(400).json({
         mensaje: 'El identificador del producto debe ser un número entero positivo'
       });
@@ -104,11 +105,60 @@ export const obtenerProductoPorId = async (req, res) => {
 // Controlador para registrar un nuevo producto.
 export const crearProducto = async (req, res) => {
   try {
+
     // Obtenemos los datos enviados desde Postman.
     const datosProducto = req.body;
 
-    // Creamos un documento utilizando el modelo Producto.
-    const nuevoProducto = new Producto(datosProducto);
+    // Verificamos que se haya enviado un objeto JSON válido.
+    if (
+      !datosProducto ||
+      typeof datosProducto !== 'object' ||
+      Array.isArray(datosProducto)
+    ) {
+      return res.status(400).json({
+        mensaje: 'Debe enviar los datos del producto en formato JSON'
+      });
+    }
+
+    // Validamos que el identificador sea un entero positivo y seguro.
+    if (
+      !Number.isSafeInteger(datosProducto.id) ||
+      datosProducto.id <= 0
+    ) {
+      return res.status(400).json({
+        mensaje: 'El identificador del producto debe ser un número entero positivo'
+      });
+    }
+
+    // Validamos que la categoría sea un texto no vacío.
+    if (
+      typeof datosProducto.categoria !== 'string' ||
+      datosProducto.categoria.trim() === ''
+    ) {
+      return res.status(400).json({
+        mensaje: 'Debe indicar una categoría válida'
+      });
+    }
+
+    // Quitamos espacios innecesarios del nombre recibido.
+    const nombreCategoria = datosProducto.categoria.trim();
+
+    // Comprobamos que la categoría exista en MongoDB.
+    const categoriaExistente = await Categoria.findOne({
+      nombre: nombreCategoria
+    });
+
+    if (!categoriaExistente) {
+      return res.status(400).json({
+        mensaje: 'La categoría indicada no existe'
+      });
+    }
+
+    // Creamos el producto con una categoría registrada.
+    const nuevoProducto = new Producto({
+      ...datosProducto,
+      categoria: categoriaExistente.nombre
+    });
 
     // Guardamos el documento en MongoDB.
     const productoGuardado = await nuevoProducto.save();
@@ -149,8 +199,8 @@ export const actualizarProducto = async (req, res) => {
     // Obtenemos el identificador enviado en la URL.
     const { id } = req.params;
 
-    // Validamos que el identificador sea un entero positivo.
-    if (!/^[1-9]\d*$/.test(id)) {
+    // Validamos que el ID sea un entero positivo y seguro.
+    if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) {
       return res.status(400).json({
         mensaje: 'El identificador del producto debe ser un número entero positivo'
       });
@@ -159,12 +209,91 @@ export const actualizarProducto = async (req, res) => {
     // Obtenemos los campos que deseamos actualizar.
     const datosActualizados = req.body;
 
+    // Verificamos que se haya enviado un objeto JSON válido.
+    if (
+      !datosActualizados ||
+      typeof datosActualizados !== 'object' ||
+      Array.isArray(datosActualizados)
+    ) {
+      return res.status(400).json({
+        mensaje: 'Debe enviar un objeto JSON válido'
+      });
+    }
+
     // Impedimos modificar el identificador original del producto.
-    if (Object.hasOwn(datosActualizados, 'id') ||
-        Object.hasOwn(datosActualizados, '_id')) {
+    if (
+      Object.hasOwn(datosActualizados, 'id') ||
+      Object.hasOwn(datosActualizados, '_id')
+    ) {
       return res.status(400).json({
         mensaje: 'No se permite modificar el identificador del producto'
       });
+    }
+
+    // Definimos los únicos campos que pueden actualizarse.
+    const camposPermitidos = [
+      'nombre',
+      'imagen',
+      'categoria',
+      'marca',
+      'descripcion',
+      'precio',
+      'disponibilidad'
+    ];
+
+    // Obtenemos los nombres de las propiedades enviadas.
+    const camposRecibidos = Object.keys(datosActualizados);
+
+    // Comprobamos que se haya enviado al menos un campo.
+    if (camposRecibidos.length === 0) {
+      return res.status(400).json({
+        mensaje: 'Debe indicar al menos un campo para actualizar'
+      });
+    }
+
+    // Buscamos propiedades que no pertenezcan al producto.
+    const camposInvalidos = camposRecibidos.filter(
+      (campo) => !camposPermitidos.includes(campo)
+    );
+
+    // Rechazamos las propiedades desconocidas o internas.
+    if (camposInvalidos.length > 0) {
+      return res.status(400).json({
+        mensaje: 'La solicitud contiene campos no permitidos',
+        camposInvalidos
+      });
+    }
+
+    // Si se intenta modificar la categoría, comprobamos que exista.
+    if (Object.hasOwn(datosActualizados, 'categoria')) {
+
+      // La categoría debe ser un texto no vacío.
+      if (
+        typeof datosActualizados.categoria !== 'string' ||
+        datosActualizados.categoria.trim() === ''
+      ) {
+        return res.status(400).json({
+          mensaje: 'Debe indicar una categoría válida'
+        });
+      }
+
+      // Eliminamos los espacios innecesarios.
+      const nombreCategoria = datosActualizados.categoria.trim();
+
+      // Buscamos la categoría en MongoDB.
+      const categoriaExistente = await Categoria.findOne({
+        nombre: nombreCategoria
+      });
+
+      // Impedimos asignar una categoría inexistente.
+      if (!categoriaExistente) {
+        return res.status(400).json({
+          mensaje: 'La categoría indicada no existe'
+        });
+      }
+
+      // Utilizamos el nombre registrado en MongoDB.
+      datosActualizados.categoria = categoriaExistente.nombre;
     }
 
     // Buscamos el producto por su identificador y aplicamos los cambios.
@@ -213,8 +342,8 @@ export const eliminarProducto = async (req, res) => {
     // Obtenemos el identificador enviado en la URL.
     const { id } = req.params;
 
-    // Validamos que sea un número entero positivo.
-    if (!/^[1-9]\d*$/.test(id)) {
+    // Validamos que el ID sea un entero positivo y seguro.
+    if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) {
       return res.status(400).json({
         mensaje: 'El identificador del producto debe ser un número entero positivo'
       });

@@ -2,6 +2,7 @@
 import express from 'express';
 import morgan from 'morgan';
 import productoRoutes from './routes/productoRoutes.js';
+import categoriaRoutes from './routes/categoriaRoutes.js';
 
 // Creamos la aplicación Express.
 const app = express();
@@ -21,6 +22,9 @@ app.get('/api', (req, res) => {
 
 // Registramos las rutas de productos bajo el prefijo /api.
 app.use('/api', productoRoutes);
+
+// Registramos las rutas para administrar categorías.
+app.use('/api', categoriaRoutes);
 
 // Exportamos la aplicación para utilizarla desde index.js.
 export default app;
