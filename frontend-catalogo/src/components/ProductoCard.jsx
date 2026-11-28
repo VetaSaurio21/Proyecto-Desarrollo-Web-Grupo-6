@@ -1,4 +1,7 @@
+import { Link, useLocation } from 'react-router-dom'
+
 function ProductoCard({
+  id,
   nombre,
   imagen,
   categoria,
@@ -11,6 +14,9 @@ function ProductoCard({
     style: 'currency',
     currency: 'CLP',
   })
+
+  // Obtenemos los parámetros de búsqueda actuales.
+  const location = useLocation()
 
   return (
     <article className="flex h-full flex-col overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-lg">
@@ -49,12 +55,17 @@ function ProductoCard({
           {disponibilidad}
         </p>
 
-        <button
-          type="button"
-          className="mt-5 w-full rounded-md border border-[#f4c400] px-4 py-2 font-bold text-[#d49d00] transition-colors hover:bg-[#0f2747] hover:text-white"
+        {/* Enlace al detalle del producto seleccionado. */}
+        <Link
+          to={{
+            pathname: `/productos/${id}`,
+            search: location.search
+          }}
+          className="mt-5 block w-full rounded-md border border-[#f4c400] px-4 py-2 text-center font-bold text-[#d49d00] transition-colors hover:bg-[#0f2747] hover:text-white"
         >
           Ver más
-        </button>
+        </Link>
+
       </div>
     </article>
   )

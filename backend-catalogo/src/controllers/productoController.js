@@ -4,8 +4,8 @@ import Categoria from '../models/categoria.js';
 // Controlador para obtener todos los productos.
 export const obtenerProductos = async (req, res) => {
   try {
-    // Obtenemos los parámetros enviados en la URL.
-    const { categoria, marca, precio, disponibilidad } = req.query;
+    // Obtenemos los filtros y el texto de búsqueda enviados en la URL.
+    const { categoria, marca, precio, disponibilidad, buscar } = req.query;
 
     // Construimos el filtro que utilizaremos en MongoDB.
     const filtro = {};
@@ -47,6 +47,44 @@ export const obtenerProductos = async (req, res) => {
         return res.status(400).json({
           mensaje: 'El precio debe ser bajo, medio o alto'
         });
+      }
+    }
+
+    // Búsqueda de productos por nombre, marca o descripción.
+    if (buscar !== undefined) {
+
+      // Validamos que la búsqueda recibida sea un texto.
+      if (typeof buscar !== 'string') {
+        return res.status(400).json({
+          mensaje: 'El término de búsqueda debe ser un texto válido'
+        });
+      }
+
+      const textoBusqueda = buscar.trim();
+
+      // Si el usuario envía un texto vacío, no aplicamos búsqueda.
+      if (textoBusqueda !== '') {
+
+        // Limitamos el tamaño del texto recibido.
+        if (textoBusqueda.length > 100) {
+          return res.status(400).json({
+            mensaje: 'El término de búsqueda no puede superar 100 caracteres'
+          });
+        }
+
+        // Evitamos interpretar los caracteres del usuario como
+        // instrucciones especiales de una expresión regular.
+        const textoSeguro = textoBusqueda.replace(
+          /[.*+?^${}()|[\]\\]/g,
+          '\\$&'
+        );
+
+        // Buscamos coincidencias en cualquiera de estos campos.
+        filtro.$or = [
+          { nombre: { $regex: textoSeguro, $options: 'i' } },
+          { marca: { $regex: textoSeguro, $options: 'i' } },
+          { descripcion: { $regex: textoSeguro, $options: 'i' } }
+        ];
       }
     }
 
